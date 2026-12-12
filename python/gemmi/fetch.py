@@ -1,4 +1,6 @@
 
+import gzip
+import http.client
 import os
 import urllib.request
 import urllib.error
@@ -33,25 +35,51 @@ def get_url_for_code(pdb_id: str, use_cif: bool = True, pdb_site: str = 'R') -> 
     else:
         raise RuntimeError(f"{pdb_site=}; expected 'R', 'E','U', or 'J' (RCSB/Europe/E-updated/Japan)")
 
-# fetch and read a file for a PDB entry from RCSB/PDBe/PDBj/PDB_REDO
-# if not available locally
+def _check_pdb_code(pdb_id: str) -> None:
+    if not gemmi.is_pdb_code(pdb_id):
+        raise ValueError(f"not a PDB code: {pdb_id!r}")
+
+def _decompress_if_gzipped(content: bytes) -> bytes:
+    # files from PDBj are gzipped (the URL ends with .gz)
+    if content[:2] == b'\x1f\x8b':
+        return gzip.decompress(content)
+    return content
+
 def read_structure_with_code(pdb_id: str, use_cif: bool = True, pdb_site: str = 'R') -> Optional[gemmi.Structure]:
-    assert gemmi.is_pdb_code(pdb_id)
-    local_path = gemmi.expand_if_pdb_code(pdb_id[0])
-    if os.path.isfile(local_path):
-        return gemmi.read_structure(local_path)
+    """Read the structure of a PDB entry from $PDB_DIR or from a PDB site.
+
+    If $PDB_DIR is set and has the file (4-character codes only), it is
+    read from there. Otherwise it is downloaded from RCSB (pdb_site='R'),
+    PDBe ('E', or 'U' for the updated mmCIF) or PDBj ('J').
+    Raises ValueError if pdb_id is not a PDB code. A failed download is
+    tried three times in total, except for HTTP errors 4xx other than 429
+    (e.g. 404); then the error (urllib.error.URLError, OSError or
+    http.client.HTTPException) is raised.
+    """
+    _check_pdb_code(pdb_id)
+    # this also checks pdb_site
     url = get_url_for_code(pdb_id, use_cif, pdb_site)
+    # $PDB_DIR layout is defined only for 4-character codes
+    if os.getenv('PDB_DIR') and len(pdb_id) == 4:
+        local_path = gemmi.expand_if_pdb_code(pdb_id, 'M' if use_cif else 'P')
+        if os.path.isfile(local_path):
+            return gemmi.read_structure(local_path)
     for i in range(3):
         try:
             with urllib.request.urlopen(url, timeout=10) as response:
-                content = response.read()
+                content = _decompress_if_gzipped(response.read())
                 if use_cif:
                     doc = gemmi.cif.read_string(content)
                     return gemmi.make_structure_from_block(doc[0])
                 else:
                     return gemmi.read_pdb_string(content)
-        except urllib.error.URLError as e:
-            if i == 3:
+        # URLError is a subclass of OSError, which also covers timeouts and
+        # connection errors while the response is read
+        except (OSError, http.client.HTTPException) as e:
+            # do not retry if the file is not there (HTTP 404, etc)
+            client_error = (isinstance(e, urllib.error.HTTPError) and
+                            e.code < 500 and e.code != 429)
+            if i == 2 or client_error:
                 raise
             print(f"Retrying {url} after error: {e}")
             time.sleep(2 * (i + 1))
@@ -77,10 +105,13 @@ def main():
     use_cif = not args.pdb
 
     for pdb_id in args.pdb_ids:
+        if not gemmi.is_pdb_code(pdb_id):
+            parser.error(f'not a PDB code: {pdb_id}')
+    for pdb_id in args.pdb_ids:
         url = get_url_for_code(pdb_id, use_cif=use_cif, pdb_site=args.pdb_site)
         print(f'get {url}...')
         with urllib.request.urlopen(url, timeout=5) as response:
-            content = response.read()
+            content = _decompress_if_gzipped(response.read())
             ext = ('.cif' if use_cif else '.pdb')
             if args.pdb_site == 'u':
                 ext = '_updated.cif'
