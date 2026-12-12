@@ -643,17 +643,21 @@ struct GEMMI_DLL Mtz : public MtzMetadata {
 
   /// Read all header records (convenience wrapper).
   /// @param stream Input stream.
+  /// @note Declared only: there is no definition in the library. Use read_stream().
   void read_all_headers(AnyStream& stream);
 
   /// Read MTZ from a stream, including headers and optionally data.
   /// Expects stream positioned at file start; reads in order: raw data, main headers, batch headers.
   /// @param stream Input stream.
   /// @param with_data If true, read reflection data; if false, skip it.
+  /// @throws std::runtime_error if the data is not a valid MTZ file (missing "MTZ " signature,
+  ///         truncated data, inconsistent NCOL/COLU/BATCH records, bad BH/BHCH headers).
   void read_stream(AnyStream& stream, bool with_data);
 
   /// Read MTZ from a file path.
   /// @param path File path.
-  /// @throws std::system_error or std::runtime_error on failure.
+  /// @throws std::system_error if the file cannot be opened.
+  /// @throws std::runtime_error if the file is not a valid MTZ file (path is appended to the message).
   void read_file(const std::string& path) {
     try {
       source_path = path;
@@ -670,6 +674,8 @@ struct GEMMI_DLL Mtz : public MtzMetadata {
   /// @tparam Input Type with path() and create_stream() methods.
   /// @param input Input object.
   /// @param with_data If true, read reflection data.
+  /// @throws std::system_error if the input cannot be opened.
+  /// @throws std::runtime_error if the data is not a valid MTZ file.
   template<typename Input>
   void read_input(Input&& input, bool with_data) {
     source_path = input.path();
@@ -679,6 +685,8 @@ struct GEMMI_DLL Mtz : public MtzMetadata {
   /// Read MTZ from a file, handling .gz compression automatically.
   /// @param path File path (.mtz or .mtz.gz).
   /// @param with_data If true, read reflection data (default true).
+  /// @throws std::runtime_error if the file cannot be opened or is not a valid MTZ file
+  ///         (path is appended to the message, also for open errors).
   void read_file_gz(const std::string& path, bool with_data=true);
 
   /// @}
@@ -859,17 +867,19 @@ struct GEMMI_DLL Mtz : public MtzMetadata {
   /// @return Number of bytes written.
   size_t write_to_buffer(char* buf, size_t maxlen) const;
 
+  /// @}
+
 private:
   /// Generic write implementation (template to support FILE*, string, buffer).
   /// @tparam Write Function type (size_t write(const void*, size_t, size_t)).
   template<typename Write> void write_to_stream(Write write) const;
 };
 
-/// @}
-
 /// Convenience function: read MTZ from a file path.
 /// @param path File path.
 /// @return Loaded Mtz object.
+/// @throws std::system_error if the file cannot be opened.
+/// @throws std::runtime_error if the file is not a valid MTZ file.
 inline Mtz read_mtz_file(const std::string& path) {
   Mtz mtz;
   mtz.read_file(path);
@@ -881,6 +891,8 @@ inline Mtz read_mtz_file(const std::string& path) {
 /// @param input Input object (e.g., MaybeGzipped).
 /// @param with_data If true, read reflection data; if false, headers only.
 /// @return Loaded Mtz object.
+/// @throws std::system_error if the input cannot be opened.
+/// @throws std::runtime_error if the data is not a valid MTZ file.
 template<typename Input>
 Mtz read_mtz(Input&& input, bool with_data) {
   Mtz mtz;

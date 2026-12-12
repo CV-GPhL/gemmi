@@ -125,7 +125,8 @@ inline DataStats read_dsn6_from_memory(const char* buf, size_t size,
 /// @brief Read a DSN6/BRIX electron density map from a file
 /// @param path file path to the DSN6/BRIX format density map
 /// @return a Grid<float> containing the loaded density data
-/// @throws std::runtime_error if file cannot be read or format is invalid
+/// @throws std::system_error if the file cannot be opened or read
+/// @throws std::runtime_error if the format is invalid or the data is truncated
 inline Grid<float> read_dsn6_map(const std::string& path) {
   CharArray buf = read_file_into_buffer(path);
   Grid<float> grid;

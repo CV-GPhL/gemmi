@@ -66,7 +66,7 @@ GEMMI_DLL std::vector<Op> read_remark_290(const std::vector<std::string>& raw_re
 /// @param source      Source name/path (used in error messages)
 /// @param st          Structure to populate with parsed coordinates
 /// @param options     Parsing options (line length, TER handling, skip remarks, etc.)
-/// @throws Throws on parse errors or invalid records
+/// @throws std::runtime_error on parse errors or invalid records.
 GEMMI_DLL void populate_structure_from_pdb_stream(AnyStream& line_reader,
                                                   const std::string& source,
                                                   Structure& st,
@@ -79,7 +79,7 @@ GEMMI_DLL void populate_structure_from_pdb_stream(AnyStream& line_reader,
 /// @param name    Source name/path (used in error messages)
 /// @param st      Structure to populate with parsed coordinates
 /// @param options Parsing options; defaults to standard PDB settings
-/// @throws Throws on parse errors or invalid records
+/// @throws std::runtime_error on parse errors or invalid records.
 inline void populate_structure_from_pdb_memory(const char* data, size_t size,
                                                const std::string& name,
                                                Structure& st,
@@ -94,7 +94,7 @@ inline void populate_structure_from_pdb_memory(const char* data, size_t size,
 /// @param name    Source name/path (used in error messages)
 /// @param st      Structure to populate with parsed coordinates
 /// @param options Parsing options; defaults to standard PDB settings
-/// @throws Throws on parse errors or invalid records
+/// @throws std::runtime_error on parse errors or invalid records.
 inline void populate_structure_from_pdb_string(const std::string& str,
                                               const std::string& name,
                                               Structure& st,
@@ -108,7 +108,7 @@ inline void populate_structure_from_pdb_string(const std::string& str,
 /// @param source      Source name/path (used in error messages)
 /// @param options     Parsing options (line length, TER handling, skip remarks, etc.)
 /// @return A new Structure parsed from the PDB stream
-/// @throws Throws on parse errors or invalid records
+/// @throws std::runtime_error on parse errors or invalid records.
 inline Structure read_pdb_from_stream(AnyStream& line_reader,
                                       const std::string& source,
                                       PdbReadOptions options) {
@@ -121,7 +121,8 @@ inline Structure read_pdb_from_stream(AnyStream& line_reader,
 /// @param path    Path to PDB file
 /// @param options Parsing options; defaults to standard PDB settings
 /// @return A new Structure parsed from the file
-/// @throws Throws on I/O or parse errors
+/// @throws std::system_error if the file cannot be opened.
+/// @throws std::runtime_error on parse errors or invalid records.
 inline Structure read_pdb_file(const std::string& path,
                                PdbReadOptions options={}) {
   FileStream stream(path.c_str(), "rb");
@@ -134,7 +135,7 @@ inline Structure read_pdb_file(const std::string& path,
 /// @param name    Source name/path (used in error messages)
 /// @param options Parsing options; defaults to standard PDB settings
 /// @return A new Structure parsed from the buffer
-/// @throws Throws on parse errors or invalid records
+/// @throws std::runtime_error on parse errors or invalid records.
 inline Structure read_pdb_from_memory(const char* data, size_t size,
                                       const std::string& name,
                                       PdbReadOptions options={}) {
@@ -147,7 +148,7 @@ inline Structure read_pdb_from_memory(const char* data, size_t size,
 /// @param name    Source name/path (used in error messages)
 /// @param options Parsing options; defaults to standard PDB settings
 /// @return A new Structure parsed from the string
-/// @throws Throws on parse errors or invalid records
+/// @throws std::runtime_error on parse errors or invalid records.
 inline Structure read_pdb_string(const std::string& str,
                                  const std::string& name,
                                  PdbReadOptions options={}) {
@@ -160,7 +161,8 @@ inline Structure read_pdb_string(const std::string& str,
 /// @param input   Input source
 /// @param options Parsing options; defaults to standard PDB settings
 /// @return A new Structure parsed from the input
-/// @throws Throws on I/O or parse errors
+/// @throws std::system_error if a file cannot be opened.
+/// @throws std::runtime_error on parse errors or invalid records.
 template<typename T>
 inline Structure read_pdb(T&& input, PdbReadOptions options={}) {
   return read_pdb_from_stream(*input.create_stream(), input.path(), options);

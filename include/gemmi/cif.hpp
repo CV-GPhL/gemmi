@@ -332,11 +332,14 @@ size_t parse_one_block(Document& d, Input&& in) {
 #endif
 
 /// @brief Read a CIF file from disk.
+/// @details In Python, std::system_error is raised as OSError, pegtl::parse_error as
+/// ValueError and other std::runtime_error as RuntimeError.
 /// @param filename Path to the CIF file.
 /// @param check_level Validation level (0-2).
 /// @return Parsed Document.
-/// @throws std::runtime_error if file cannot be opened.
+/// @throws std::system_error if the file cannot be opened.
 /// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 inline Document read_file(const std::string& filename, int check_level=1) {
   GEMMI_CIF_FILE_INPUT(in, filename);
   return read_input(in, check_level);
@@ -349,6 +352,7 @@ inline Document read_file(const std::string& filename, int check_level=1) {
 /// @param check_level Validation level (0-2).
 /// @return Parsed Document.
 /// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 inline Document read_memory(const char* data, size_t size, const char* name, int check_level=1) {
   pegtl::memory_input<> in(data, size, name);
   return read_input(in, check_level);
@@ -361,6 +365,7 @@ inline Document read_memory(const char* data, size_t size, const char* name, int
 /// @param check_level Validation level (0-2).
 /// @return Parsed Document.
 /// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 inline Document read_cstream(std::FILE *f, size_t bufsize, const char* name, int check_level=1) {
   pegtl::cstream_input<> in(f, bufsize, name);
   return read_input(in, check_level);
@@ -373,6 +378,7 @@ inline Document read_cstream(std::FILE *f, size_t bufsize, const char* name, int
 /// @param check_level Validation level (0-2).
 /// @return Parsed Document.
 /// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 inline Document read_istream(std::istream &is, size_t bufsize, const char* name,
                              int check_level=1) {
   pegtl::istream_input<> in(is, bufsize, name);
@@ -409,7 +415,9 @@ template<typename Input> bool try_parse(Input&& in, std::string* msg) {
 /// @param input Input wrapper (handles gzip, bzip2, and plain files).
 /// @param check_level Validation level (0-2).
 /// @return Parsed Document.
+/// @throws std::system_error if a file input cannot be opened.
 /// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 template<typename T>
 Document read(T&& input, int check_level=1) {
   if (CharArray mem = input.uncompress_into_buffer())
@@ -440,6 +448,7 @@ bool check_syntax(T&& input, std::string* msg) {
 /// @param input Input wrapper.
 /// @param limit Max bytes to read from compressed file (0 = no limit).
 /// @return Byte offset after parsing the block.
+/// @throws std::system_error if a file input cannot be opened.
 /// @throws pegtl::parse_error on syntax errors.
 template<typename T>
 size_t read_one_block(Document& d, T&& input, size_t limit) {

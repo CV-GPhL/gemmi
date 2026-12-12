@@ -16,6 +16,9 @@ namespace gemmi {
 /// @param path    Path to the CIF file (may end with .gz for gzip compression)
 /// @param check_level Syntax checking level (0=none, 1=moderate, 2=strict)
 /// @return Parsed CIF document
+/// @throws std::system_error if the file cannot be opened.
+/// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 GEMMI_DLL cif::Document read_cif_gz(const std::string& path, int check_level=1);
 
 /// Check CIF syntax without fully parsing the file.
@@ -33,12 +36,16 @@ GEMMI_DLL bool check_cif_syntax_gz(const std::string& path, std::string* msg);
 ///
 /// @param path    Path to the mmJSON file (may end with .gz for gzip compression)
 /// @return Parsed CIF document
+/// @throws std::system_error if the file cannot be opened.
+/// @throws std::runtime_error if the content is not valid mmJSON.
 GEMMI_DLL cif::Document read_mmjson_gz(const std::string& path);
 
 /// Read a file into a buffer, optionally decompressing if gzip-compressed.
 ///
 /// @param path    Path to the file (may end with .gz for gzip compression)
 /// @return Buffer containing decompressed file contents
+/// @throws std::system_error if the file cannot be opened or read.
+/// @throws std::runtime_error on gzip decompression errors.
 GEMMI_DLL CharArray read_into_buffer_gz(const std::string& path);
 
 /// Parse a CIF document from a memory buffer.
@@ -48,6 +55,8 @@ GEMMI_DLL CharArray read_into_buffer_gz(const std::string& path);
 /// @param name        Optional name for the source (used in error messages)
 /// @param check_level Syntax checking level (0=none, 1=moderate, 2=strict)
 /// @return Parsed CIF document
+/// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 GEMMI_DLL cif::Document read_cif_from_memory(const char* data, size_t size, const char* name,
                                              int check_level=1);
 
@@ -59,16 +68,18 @@ GEMMI_DLL cif::Document read_cif_from_memory(const char* data, size_t size, cons
 /// @param path    Path to the CIF file (may end with .gz for gzip compression)
 /// @param limit   Maximum number of bytes to read from the file
 /// @return CIF document containing only the first block
+/// @throws std::system_error if the file cannot be opened.
+/// @throws pegtl::parse_error on syntax errors in the first block.
 GEMMI_DLL cif::Document read_first_block_gz(const std::string& path, size_t limit);
 
-/// Read CIF data from a string.
-///
-/// This function was moved here from cif.hpp to speed up compilation.
-///
+namespace cif {
+/// @brief Parse CIF data from a string.
+/// @details This function was moved here from cif.hpp to speed up compilation.
 /// @param data        CIF-formatted string
 /// @param check_level Syntax checking level (0=none, 1=moderate, 2=strict)
 /// @return Parsed CIF document
-namespace cif {
+/// @throws pegtl::parse_error on syntax errors.
+/// @throws std::runtime_error on validation failures (check_level > 0).
 inline Document read_string(const std::string& data, int check_level=1) {
   return read_cif_from_memory(data.data(), data.size(), "string", check_level);
 }
@@ -81,6 +92,9 @@ inline Document read_string(const std::string& data, int check_level=1) {
 ///
 /// @param path Path to the file (may end with .gz for gzip compression)
 /// @return Parsed CIF document
+/// @throws std::system_error if the file cannot be opened.
+/// @throws pegtl::parse_error on CIF syntax errors.
+/// @throws std::runtime_error on invalid mmJSON or CIF validation failures.
 inline cif::Document read_cif_or_mmjson_gz(const std::string& path) {
   if (giends_with(path, "json") || giends_with(path, "js"))
     return read_mmjson_gz(path);

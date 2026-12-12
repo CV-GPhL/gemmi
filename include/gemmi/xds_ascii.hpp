@@ -153,6 +153,8 @@ struct GEMMI_DLL XdsAscii : XdsAsciiMetadata {
   /// @brief Read XDS file from stream.
   /// @param reader Input stream handler.
   /// @param source File path (for error messages).
+  /// @throws std::runtime_error if the file is empty, is neither XDS_ASCII nor INTEGRATE.HKL,
+  ///         or contains unparsable records.
   void read_stream(AnyStream& reader, const std::string& source);
 
   /// @brief Read XDS file from input object (file or stdin).
@@ -267,6 +269,8 @@ struct GEMMI_DLL XdsAscii : XdsAsciiMetadata {
 /// @brief Read XDS_ASCII file from path.
 /// @param path File path.
 /// @return Populated XdsAscii object.
+/// @throws std::system_error if the file cannot be opened.
+/// @throws std::runtime_error as XdsAscii::read_stream().
 inline XdsAscii read_xds_ascii_file(const std::string& path) {
   XdsAscii ret;
   FileStream stream(path.c_str(), "rb");
@@ -277,6 +281,8 @@ inline XdsAscii read_xds_ascii_file(const std::string& path) {
 /// @brief Read XDS_ASCII file, handling gzip compression.
 /// @param path File path (may be .gz).
 /// @return Populated XdsAscii object.
+/// @throws std::system_error if the file cannot be opened.
+/// @throws std::runtime_error as XdsAscii::read_stream().
 GEMMI_DLL XdsAscii read_xds_ascii(const std::string& path);
 
 } // namespace gemmi

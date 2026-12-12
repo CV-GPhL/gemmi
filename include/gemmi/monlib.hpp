@@ -251,10 +251,15 @@ struct GEMMI_DLL MonLib {
 
   /// @brief Read monomer library data from a CIF document.
   /// @param doc CIF document containing chemical components, links, and/or modifications
+  /// @throws std::runtime_error on an unknown _chem_mod_*.function value.
+  /// @throws std::out_of_range on an unknown bond type or chirality in link or modification restraints.
   void read_monomer_doc(const cif::Document& doc);
 
   /// @brief Read monomer library data from a CIF file.
   /// @param path_ File path to read
+  /// @throws std::system_error if the file cannot be opened.
+  /// @throws pegtl::parse_error on CIF syntax errors.
+  /// @throws std::runtime_error on validation failures, or as read_monomer_doc().
   void read_monomer_cif(const std::string& path_);
 
   /// @brief Set the directory for monomer CIF files.

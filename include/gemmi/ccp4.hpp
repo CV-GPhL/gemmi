@@ -158,7 +158,7 @@ struct Ccp4Base {
 
   /// @brief Determine the actual axis ordering from header MAPC, MAPR, MAPS records.
   /// @return Array where pos[i] is the map column/row/section index for axis i (X/Y/Z)
-  /// @throws If MAPC/MAPR/MAPS records are invalid or inconsistent
+  /// @throws std::runtime_error if MAPC/MAPR/MAPS records are invalid or inconsistent
   std::array<int, 3> axis_positions() const {
     if (ccp4_header.empty())
       return {{0, 1, 2}}; // assuming it's X,Y,Z
@@ -290,7 +290,8 @@ struct Ccp4Base {
   /// @param grid GridMeta to populate with header info (may be null to skip grid setup)
   /// @param f Input stream positioned at start of file
   /// @param path File path for error reporting
-  /// @throws If header is invalid, file is truncated, or contains unsupported features
+  /// @throws std::runtime_error if the header is invalid, the file is truncated,
+  ///         or it contains unsupported features (e.g. a bad machine stamp or axis record)
   void read_ccp4_header_(GridMeta* grid, AnyStream& f, const std::string& path) {
     const size_t hsize = 256;
     ccp4_header.resize(hsize);
@@ -350,7 +351,7 @@ struct Ccp4 : public Ccp4Base {
   /// If the header exists, updates MODE word and optionally DMIN/DMAX/DMEAN/RMS.
   /// @param mode CCP4 data mode (-1 to auto-detect from T), or explicit mode value
   /// @param update_stats If true, compute and store min/max/mean/rms from grid data
-  /// @throws If grid is empty, not setup, or mode cannot be determined
+  /// @throws std::runtime_error if the grid is empty, not set up, or the mode cannot be determined
   void update_ccp4_header(int mode=-1, bool update_stats=true) {
     if (mode > 2 && mode != 6)
       fail("Only modes 0, 1, 2 and 6 are supported.");
@@ -392,6 +393,7 @@ struct Ccp4 : public Ccp4Base {
   /// @brief Read CCP4 header from stream and initialize grid metadata.
   /// @param f Input stream positioned at file start
   /// @param path File path for error reporting
+  /// @throws std::runtime_error if the header is invalid or truncated
   void read_ccp4_header(AnyStream& f, const std::string& path) {
     read_ccp4_header_(&grid, f, path);
     if (grid.axis_order != AxisOrder::Unknown)
@@ -413,10 +415,14 @@ struct Ccp4 : public Ccp4Base {
   /// @param f Input stream positioned at file start
   /// @param path File path for error reporting
   /// @note Reads both header and data; grid data is resized and populated
+  /// @throws std::runtime_error if the header is invalid, the mode is not 0, 1, 2, 6 or 12,
+  ///         or the data is truncated
   void read_ccp4_stream(AnyStream& f, const std::string& path);
 
   /// @brief Read CCP4 map from a file path.
   /// @param path Path to CCP4 map file
+  /// @throws std::system_error if the file cannot be opened
+  /// @throws std::runtime_error if the content is not a valid CCP4 map
   void read_ccp4_file(const std::string& path) {
     FileStream stream(path.c_str(), "rb");
     read_ccp4_stream(stream, path);
@@ -426,6 +432,7 @@ struct Ccp4 : public Ccp4Base {
   /// @param data Pointer to file contents in memory
   /// @param size Size of buffer in bytes
   /// @param name Label for error messages
+  /// @throws std::runtime_error if the content is not a valid or complete CCP4 map
   void read_ccp4_from_memory(const char* data, size_t size, const std::string& name) {
     MemoryStream stream(data, size);
     read_ccp4_stream(stream, name);
@@ -434,6 +441,8 @@ struct Ccp4 : public Ccp4Base {
   /// @brief Read CCP4 map using a generic input adapter.
   /// @tparam Input Type with create_stream() and path() methods
   /// @param input Input adapter (e.g., MaybeGzipped for .map.gz files)
+  /// @throws std::system_error if the input cannot be opened
+  /// @throws std::runtime_error if the content is not a valid CCP4 map
   template<typename Input>
   void read_ccp4(Input&& input) {
     std::unique_ptr<AnyStream> stream = input.create_stream();
@@ -645,6 +654,8 @@ GEMMI_DLL Ccp4<int8_t> read_ccp4_mask(const std::string& path, bool setup);
 /// @brief Read only the CCP4 header without allocating grid data.
 /// @param path File path to CCP4 map file
 /// @return Ccp4Base with header and metadata (grid data not populated)
+/// @throws std::system_error if the file cannot be opened
+/// @throws std::runtime_error if the header is invalid
 GEMMI_DLL Ccp4Base read_ccp4_header(const std::string& path);
 
 } // namespace gemmi

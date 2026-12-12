@@ -65,7 +65,8 @@ private:
 /// @details Manages both regular and gzipped files with automatic detection.
 class GEMMI_DLL MaybeGzipped : public BasicInput {
 public:
-  /// Open a file (compressed or uncompressed).
+  /// Only stores the path; the file is not opened here, so this does not throw.
+  /// Open errors are reported by create_stream() and the read functions.
   /// @brief Initialize reader for file that may be gzipped.
   /// @param path file path (may end in .gz)
   explicit MaybeGzipped(const std::string& path);
@@ -100,6 +101,7 @@ public:
   /// Create a stream reader for this file.
   /// @brief Create appropriate stream object (GzStream or FileStream).
   /// @return unique_ptr to AnyStream for reading file
+  /// @throws std::system_error if the file cannot be opened (gzopen() or fopen() failure).
   std::unique_ptr<AnyStream> create_stream();
 
 private:

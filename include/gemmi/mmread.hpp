@@ -85,7 +85,8 @@ inline Structure make_structure_from_doc(cif::Document&& doc, bool possible_chem
 /// @param format    File format (Unknown = auto-detect, Detect = content-based detection)
 /// @param save_doc  Optional pointer to receive the parsed CIF document
 /// @return A Structure parsed from the buffer
-/// @throws Throws on parse errors or if format cannot be determined
+/// @throws std::runtime_error if the format is not supported here or cannot be determined,
+///         or on parse errors (pegtl::parse_error is a std::runtime_error).
 inline Structure read_structure_from_memory(char* data, size_t size,
                                             const std::string& path,
                                             CoorFormat format=CoorFormat::Unknown,
@@ -111,6 +112,7 @@ inline Structure read_structure_from_memory(char* data, size_t size,
 /// @param path      File path or name
 /// @param save_doc  Optional pointer to receive the parsed CIF document
 /// @return A Structure parsed from the buffer with format auto-detected
+/// @throws std::runtime_error as read_structure_from_memory().
 inline Structure read_structure_from_char_array(char* data, size_t size,
                                                 const std::string& path,
                                                 cif::Document* save_doc=nullptr) {
@@ -127,7 +129,10 @@ inline Structure read_structure_from_char_array(char* data, size_t size,
 ///                 or explicit format (Pdb, Mmcif, Mmjson, ChemComp)
 /// @param save_doc Optional pointer to receive the parsed CIF document
 /// @return A Structure parsed from the input
-/// @throws Throws on I/O errors, parse errors, or if format cannot be determined
+/// @throws std::system_error if the input cannot be opened or read.
+/// @throws std::runtime_error on parse errors, or if the format is Unknown and cannot be
+///         determined from the extension, or if the format is Detect and cannot be
+///         determined from the content.
 template<typename T>
 Structure read_structure(T&& input, CoorFormat format=CoorFormat::Unknown,
                          cif::Document* save_doc=nullptr) {
@@ -165,7 +170,8 @@ Structure read_structure(T&& input, CoorFormat format=CoorFormat::Unknown,
 /// @param path   Path to coordinate file
 /// @param format File format to use: Unknown (detect by extension) or explicit format
 /// @return A Structure parsed from the file
-/// @throws Throws on I/O or parse errors
+/// @throws std::system_error if the file cannot be opened.
+/// @throws std::runtime_error on parse errors or if the format cannot be determined.
 inline Structure read_structure_file(const std::string& path,
                                      CoorFormat format=CoorFormat::Unknown) {
   return read_structure(BasicInput(path), format);
