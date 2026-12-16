@@ -92,5 +92,29 @@ _symmetry_Int_Tables_number {1[2]}
                 self.assertEqual(small.symops, symops)
                 self.assertEqual(small.spacegroup.number, 19)
 
+    def test_partly_null_symops(self):
+        # an incomplete list of operations is ignored as a whole
+        symops = ['x,y,z', '-x+1/2,-y,z+1/2', 'x+1/2,-y+1/2,-z', '-x,y+1/2,-z+1/2']
+        block = gemmi.cif.Block('x')
+        loop = block.init_loop('_space_group_symop_', ['operation_xyz'])
+        for op in symops[:3]:
+            loop.add_row([op])
+        loop.add_row(['?'])
+        loop = block.init_loop('_symmetry_equiv_pos_', ['as_xyz'])
+        for op in symops:
+            loop.add_row([op])
+        small = gemmi.make_small_structure_from_block(block)
+        self.assertEqual(small.symops, symops)
+        self.assertEqual(small.spacegroup.number, 19)
+        # without the nulls, x,y,z alone would give P 1, not P -1
+        block = gemmi.cif.Block('x')
+        block.set_pair('_space_group_name_H-M_alt', "'P -1'")
+        loop = block.init_loop('_space_group_symop_', ['operation_xyz'])
+        loop.add_row(['x,y,z'])
+        loop.add_row(['?'])
+        small = gemmi.make_small_structure_from_block(block)
+        self.assertEqual(small.symops, [])
+        self.assertEqual(small.spacegroup.number, 2)
+
 if __name__ == '__main__':
     unittest.main()

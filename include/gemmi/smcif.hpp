@@ -11,6 +11,7 @@
 #ifndef GEMMI_SMCIF_HPP_
 #define GEMMI_SMCIF_HPP_
 
+#include <algorithm>     // for none_of
 #include "small.hpp"     // for SmallStructure
 #include "cifdoc.hpp"
 #include "numb.hpp"      // for as_number
@@ -54,10 +55,12 @@ SmallStructure make_small_structure_from_block(const cif::Block& block_) {
       st.spacegroup_hm = cif::as_string(*val);
       break;
     }
+  // operations with a null value make the list incomplete: such a list is
+  // ignored as a whole (skipping the nulls could leave a smaller group)
   for (const char* tag : {"_space_group_symop_operation_xyz",
                           "_symmetry_equiv_pos_as_xyz"}) {
-    if (block.has_any_value(tag)) {
-      const cif::Column col = block.find_values(tag);
+    const cif::Column col = block.find_values(tag);
+    if (col && std::none_of(col.begin(), col.end(), cif::is_null)) {
       st.symops.reserve(col.length());
       for (const std::string& value : col)
         st.symops.push_back(cif::as_string(value));
