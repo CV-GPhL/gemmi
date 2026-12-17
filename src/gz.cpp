@@ -62,30 +62,54 @@ static size_t big_gzread(gzFile file, void* buf, size_t len) {
   return GG(gzfread)(buf, 1, len, file);
 #else
   // In zlib >= 1.2.9 we could use gzfread()
+  // gzread() returns -1 on error; the error is then reported by gzerror().
   size_t read_bytes = 0;
   while (len > INT_MAX) {
     int ret = gzread(file, buf, INT_MAX);
-    read_bytes += ret;
+    if (ret > 0)
+      read_bytes += ret;
     if (ret != INT_MAX)
       return read_bytes;
     len -= INT_MAX;
     buf = (char*) buf + INT_MAX;
   }
-  read_bytes += gzread(file, buf, (unsigned) len);
+  int ret = gzread(file, buf, (unsigned) len);
+  if (ret > 0)
+    read_bytes += ret;
   return read_bytes;
 #endif
 }
 
+// Called when fewer data than requested were read: throws if the reason
+// is an error (e.g. a truncated stream), not a clean end of file.
+static void throw_if_gz_error(gzFile file) {
+  int errnum = 0;
+  const char* msg = GG(gzerror)(file, &errnum);
+  if (errnum == Z_ERRNO)
+    sys_fail(msg);
+  if (errnum != Z_OK)
+    fail(msg);
+}
+
 char* GzStream::gets(char* line, int size) {
-  return GG(gzgets)((gzFile)f, line, size);
+  char* ret = GG(gzgets)((gzFile)f, line, size);
+  if (!ret)
+    throw_if_gz_error((gzFile)f);
+  return ret;
 }
 
 int GzStream::getc() {
-  return GG(gzgetc)((gzFile)f);
+  int c = GG(gzgetc)((gzFile)f);
+  if (c == -1)
+    throw_if_gz_error((gzFile)f);
+  return c;
 }
 
 bool GzStream::read(void* buf, size_t len) {
-  return big_gzread((gzFile)f, buf, len) == len;
+  bool ok = big_gzread((gzFile)f, buf, len) == len;
+  if (!ok)
+    throw_if_gz_error((gzFile)f);
+  return ok;
 }
 
 bool GzStream::skip(size_t n) {
@@ -105,8 +129,10 @@ std::string GzStream::read_rest() {
       for (;;) {
         size_t n = big_gzread((gzFile)f, buf,  sizeof(buf));
         retval.append(buf, n);
-        if (n != sizeof(buf))
+        if (n != sizeof(buf)) {
+          throw_if_gz_error((gzFile)f);
           break;
+        }
       }
     }
     return retval;
@@ -124,17 +150,22 @@ MaybeGzipped::~MaybeGzipped() {
 #endif
 }
 
+static void fail_if_gz_error(gzFile file, const std::string& path) {
+  int errnum = 0;
+  std::string err_str = GG(gzerror)(file, &errnum);
+  if (errnum == Z_ERRNO)
+    sys_fail("failed to read " + path);
+  if (errnum)
+    fail("Error reading " + path + ": " + err_str);
+}
+
 size_t MaybeGzipped::gzread_checked(void* buf, size_t len) {
   gzFile file = (gzFile) file_;
   size_t read_bytes = big_gzread(file, buf, len);
-  if (read_bytes != len && !GG(gzeof)(file)) {
-    int errnum = 0;
-    std::string err_str = GG(gzerror)(file, &errnum);
-    if (errnum == Z_ERRNO)
-      sys_fail("failed to read " + path());
-    if (errnum)
-      fail("Error reading " + path() + ": " + err_str);
-  }
+  // Check for errors also at the end of file: a truncated stream ends
+  // with gzeof() true and "unexpected end of file" in gzerror().
+  if (read_bytes != len)
+    fail_if_gz_error(file, path());
   if (read_bytes > len)  // should never happen
     fail("Error reading " + path());
   return read_bytes;
@@ -169,6 +200,9 @@ CharArray MaybeGzipped::uncompress_into_buffer(size_t limit) {
       size_t n = gzread_checked(mem.data() + old_size, old_size);
       mem.set_size(old_size + n);
     }
+    // gzgetc() returns -1 also on an error. Depending on the zlib version,
+    // the gzip trailer (e.g. a wrong CRC-32) is checked only here.
+    fail_if_gz_error((gzFile)file_, path());
   }
   return mem;
 }
