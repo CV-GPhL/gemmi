@@ -7,7 +7,7 @@ import struct
 import unittest
 import zlib
 import gemmi
-from common import get_path_for_tempfile
+from common import full_path, get_path_for_tempfile
 
 def make_cif(nrows):
     # one value per row, so that a cut-off file can still be parsed
@@ -26,8 +26,8 @@ def make_pdb(natoms):
         lines.append('ATOM  %5d  CA  ALA A%4d    %8.3f%8.3f%8.3f  1.00%6.2f' % (
             i, i % 10000, rng.uniform(-50, 50), rng.uniform(-50, 50),
             rng.uniform(-50, 50), rng.uniform(5, 80)))
-    # No END record: the reader stops at END, and zlib >= 1.4 first delivers
-    # all data and reports an error in the gzip trailer only on the next read.
+    # No END record, so that the reader reads to the end of the stream
+    # (the reader stops at END - see test_early_stop()).
     return ('\n'.join(lines) + '\n').encode()
 
 def with_bad_crc(data):
@@ -93,6 +93,27 @@ class TestGz(unittest.TestCase):
         path = self.write_tmp(truncated(make_pdb(20000)), '.pdb.gz')
         with self.assertRaisesRegex(RuntimeError, 'unexpected end of file'):
             gemmi.read_structure(path)
+
+    # Readers that stop before the end of the stream (PDB at END, XDS_ASCII
+    # at !END_OF_DATA, CCP4 maps after the data). Since version 1.4, zlib
+    # first delivers all data decompressed before an error, and until the
+    # next read only gzerror() knows about the error. MTZ reads to the end
+    # (appended text), but with a pending error zlib 1.4 refuses gzseek(),
+    # which the MTZ reader uses.
+    def test_early_stop(self):
+        for filename, reader in [('1orc.pdb', gemmi.read_structure),
+                                 ('INTEGRATE-tiny.HKL', gemmi.read_xds_ascii),
+                                 ('5i55_tiny.ccp4', gemmi.read_ccp4_map),
+                                 ('5e5z.mtz', gemmi.read_mtz_file)]:
+            with open(full_path(filename), 'rb') as f:
+                data = f.read()
+            suffix = '.' + filename.split('.', 1)[1] + '.gz'
+            path = self.write_tmp(gzip.compress(data), suffix)
+            reader(path)
+            path = self.write_tmp(with_bad_crc(data), suffix)
+            with self.assertRaisesRegex(RuntimeError, 'incorrect data check',
+                                        msg=filename):
+                reader(path)
 
 if __name__ == '__main__':
     unittest.main()

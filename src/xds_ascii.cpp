@@ -255,6 +255,8 @@ void XdsAscii::read_stream(AnyStream& line_reader, const std::string& source) {
         for (XdsAscii::Refl& refl : data)
           if (size_t(refl.iset - 1) >= isets.size())
             fail("unexpected ITEM_ISET " + std::to_string(refl.iset));
+        // the reading stops here, maybe before the end of the stream
+        line_reader.check_error();
         return;
       }
     } else {

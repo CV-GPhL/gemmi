@@ -180,8 +180,10 @@ void Mtz::read_main_headers(AnyStream& stream, std::vector<std::string>* save_he
   std::ptrdiff_t header_pos = 4 * std::ptrdiff_t(header_offset - 1);
   // temporary check
   long cur_pos = stream.tell();
-  if (cur_pos != header_pos && cur_pos != -1)
+  if (cur_pos != header_pos && cur_pos != -1) {
+    stream.check_error();
     fail(cat("wrong pos ", int(header_pos), "  ", int(stream.tell())));
+  }
   int ncol = 0;
   bool has_batch = false;
   while (stream.read(line, 80)) {
@@ -409,6 +411,9 @@ void Mtz::read_stream(AnyStream& stream, bool with_data) {
   read_raw_data(stream, with_data);
   read_main_headers(stream, nullptr);
   read_history_and_batch_headers(stream);
+  // read_history_and_batch_headers() normally reads the rest of the stream
+  // (appended text), but it returns early on a wrong number of headers
+  stream.check_error();
   setup_spacegroup();
   if (datasets.empty())
     datasets.push_back({0, "HKL_base", "HKL_base", "HKL_base", cell, 0.});

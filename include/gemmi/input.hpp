@@ -47,6 +47,14 @@ struct AnyStream {
   /// @return String containing remaining data, or empty string if none
   virtual std::string read_rest() { return {}; }
 
+  /// @brief Throw if reading failed, also when no read function has
+  /// returned the failure yet.
+  /// @details zlib >= 1.4 first delivers all data decompressed before an
+  /// error (e.g. a wrong CRC-32 in the gzip trailer) and returns the error
+  /// on the next read. Readers that stop before the end of the stream
+  /// (at an end record, after a known amount of data) call this function.
+  virtual void check_error() {}
+
   /// @brief Read a line and discard any overflow.
   /// @param line Output buffer
   /// @param size Maximum characters to read

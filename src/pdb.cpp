@@ -1315,6 +1315,8 @@ void populate_structure_from_pdb_stream(AnyStream& line_reader, const std::strin
       fail("Incorrect file format (perhaps it is mmJSON not pdb?): " + source);
     }
   }
+  // the reading may stop at END, before the end of the stream
+  line_reader.check_error();
   // If we read a PDB header (they can be downloaded from RSCB) we have no
   // models. User's code may not expect this. Usually, empty model will be
   // handled more gracefully than no models.

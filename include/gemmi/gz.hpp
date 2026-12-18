@@ -56,6 +56,9 @@ struct GEMMI_DLL GzStream final : public AnyStream {
   /// @brief Read all remaining data as string.
   /// @return remaining stream contents as std::string
   std::string read_rest() override;
+  /// Throw if zlib reports an error.
+  /// @brief Check gzerror(), also after reading stopped before the end.
+  void check_error() override;
 
 private:
   void* f;  // implementation detail

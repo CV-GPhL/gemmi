@@ -120,6 +120,10 @@ long GzStream::tell() {
   return GG(gztell)((gzFile)f);
 }
 
+void GzStream::check_error() {
+  throw_if_gz_error((gzFile)f);
+}
+
 std::string GzStream::read_rest() {
     std::string retval;
     int c = getc();

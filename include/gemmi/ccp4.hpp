@@ -525,6 +525,8 @@ void Ccp4<T>::read_ccp4_stream(AnyStream& f, const std::string& path) {
   else
     fail("Mode " + std::to_string(mode) + " is not supported "
          "(only 0, 1, 2 and 6 are supported).");
+  // nothing is read after the data, maybe before the end of the stream
+  f.check_error();
 
   if (!same_byte_order) {
     if (sizeof(T) == 2)
